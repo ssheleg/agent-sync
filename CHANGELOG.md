@@ -1,3 +1,9 @@
+## v1.23.8 (2026-12-02): the X link opens the profile, not the follow dialog
+
+- **README's link to @sshlg93 is the profile itself.** It pointed at `x.com/intent/follow`, which
+  opens X's follow dialog instead of the profile; it now points at https://x.com/sshlg93, with the
+  visible text unchanged. Owner order of 2026-12-02, relayed by the Fabric CEO. Nothing else changes.
+
 ## v1.23.7 (2026-11-24): the wiring snapshot invents neither a credential file nor a parent
 
 Hub B-344 (family audit of 2026-11-11, A1). Released 2026-11-24.
