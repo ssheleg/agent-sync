@@ -8,6 +8,14 @@ A row whose method is "read the code" is a row nobody can re-run; those say so.
 (`python3 test/validate.py --self-test`).
 
 
+## v1.23.9 (2026-12-02): the installer's routing step never starts npm
+
+Fabric CEO order 698, problem register 77e4cd503bdd. 1.23.8 is held by open PR #57.
+
+| Requirement | Verified by |
+|---|---|
+| `offerRouters()` runs the installed launcher copy with node and never calls npx; no copy, load above the line or `SSHLG_SKILLS_NO_ROUTERS` print the command | `test/offer_routers_test.js`, 5 cases with a recording `npx` on PATH (red on the previous main: `npx was called: --no-install sshlg-skills routers --member agent-sync`) |
+
 ## v1.23.7 (2026-11-24): the wiring snapshot invents neither a credential file nor a parent
 
 | Requirement | Verified by |
