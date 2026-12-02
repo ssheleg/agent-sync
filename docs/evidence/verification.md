@@ -8,6 +8,13 @@ A row whose method is "read the code" is a row nobody can re-run; those say so.
 (`python3 test/validate.py --self-test`).
 
 
+## v1.23.10 (2026-12-02): the X link opens the profile, not the follow dialog
+
+| Requirement | Verified by |
+|---|---|
+| README's link to @sshlg93 points at `https://x.com/sshlg93`, not `x.com/intent/follow`; the visible text is unchanged (owner order of 2026-12-02, relayed by the Fabric CEO) | `git grep -n 'https://x\.com/intent'` prints nothing on this tree |
+| 1.23.10 in every version place, `agent_sync.py` `VERSION` included | `python3 test/validate.py` version sync, `npm test` exit 0 on this tree |
+
 ## v1.23.9 (2026-12-02): the installer's routing step never starts npm
 
 Fabric CEO order 698, problem register 77e4cd503bdd. 1.23.8 is held by open PR #57.

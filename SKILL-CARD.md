@@ -5,7 +5,7 @@
 | Field | Value |
 |---|---|
 | Pack and skill | `agent-sync` |
-| Version | `1.23.9` |
+| Version | `1.23.10` |
 | License | MIT |
 | Source | https://github.com/ssheleg/agent-sync |
 
