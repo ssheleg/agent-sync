@@ -8,6 +8,19 @@ A row whose method is "read the code" is a row nobody can re-run; those say so.
 (`python3 test/validate.py --self-test`).
 
 
+## v1.23.11 (2026-12-03): one key per guarded register, whatever the caller types
+
+Defect from fabric-agent-contract, relayed by the Fabric CEO (board request cc7979b0).
+
+| Requirement | Verified by |
+|---|---|
+| A path-key holder and a resource-key holder of one guarded register cannot both win, in either order, on the local and the git lease plane | `test/audit_regressions/fix-sy-04.03.py`, four race cases with two real processes (red on 1.23.10 `e0a3ca7`) |
+| `acquire` of a guarded path holds the path and its resource key and names both; losing the resource key gives the path key back and names the holder and `acquire <TASK-ID>`, then `acquire res--…` | `test/audit_regressions/fix-sy-04.03.py` "a path acquire holds …", "resource key, then path key …" (red on 1.23.10) |
+| `./path` and the absolute spelling name the same register | `test/audit_regressions/fix-sy-04.03.py` "two spellings …" (red on 1.23.10) |
+| A task id or an unguarded path still takes exactly one key; releasing the path key frees the register | `test/audit_regressions/fix-sy-04.03.py` (green on 1.23.10 and here) |
+| `status` flags a held path key on a guarded register without its resource key, and nothing when only task keys are held | `test/audit_regressions/fix-sy-04.03.py` status cases (the first red on 1.23.10) |
+| 1.23.11 in every version place, `agent_sync.py` `VERSION` included | `python3 test/validate.py` version sync, `npm test` exit 0 on this tree |
+
 ## v1.23.10 (2026-12-02): the X link opens the profile, not the follow dialog
 
 | Requirement | Verified by |

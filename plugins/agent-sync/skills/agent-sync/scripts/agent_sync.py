@@ -75,7 +75,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
-VERSION = "1.23.10"
+VERSION = "1.23.11"
 
 CONFIG_PATH = Path(".claude/agent-sync.json")
 ENV_FILE = Path(".env.agent-sync")
@@ -4375,6 +4375,74 @@ class Sync:
         repo = re.sub(r"[^A-Za-z0-9_-]+", "-", repo_name() or "repo")
         return f"{self.RESOURCE_PREFIX}{repo}--{canon}"[:120]
 
+    def guarded_path(self, key: str) -> str | None:
+        """The repository-relative path a lease key names, when that path is a guarded
+        register; None for a task id, a resource key or an unguarded path (FIX-SY-04.03).
+
+        `acquire docs/backlog.md` won a lease named after the file while the guard and
+        every other run serialized that register on its resource key: two keys for one
+        register, and a holder of each both won. Resolved the way `guard` resolves a
+        path (realpath on both sides), so `./docs/backlog.md` and the absolute spelling
+        name the same register."""
+        if not key or key.startswith(self.RESOURCE_PREFIX):
+            return None
+        patterns = self.cfg.get("guardedFiles") or []
+        if not patterns:
+            return None
+        root = os.path.realpath(str(self.root))
+        target = key if os.path.isabs(key) else os.path.join(root, key)
+        rel = os.path.relpath(os.path.realpath(target), root)
+        if rel == os.curdir or rel == os.pardir or rel.startswith(os.pardir + os.sep):
+            return None
+        return rel if any(matches_glob(rel, p) for p in patterns) else None
+
+    def acquire_register(self, key: str) -> tuple[bool, str | None, str | None]:
+        """`acquire` as the CLI means it: one key per guarded register, whatever the
+        caller types (FIX-SY-04.03).
+
+        A key that names a guarded register also takes that register's resource key,
+        bound to the typed key, so a path-key holder and a resource-key holder can no
+        longer both win. When the resource key is another run's, the typed key is given
+        back and the loss names that holder. Returns (won, holder, resource key or None).
+        """
+        rel = self.guarded_path(key)
+        won, holder = self.acquire(key)
+        if not won or rel is None:
+            return won, holder, None
+        res = self.resource_key(os.path.join(str(self.root), rel))
+        res_won, res_holder = self.acquire(res)
+        if not res_won and res_holder == self.rid:
+            res_won = True
+        if not res_won:
+            if not self.release(key):
+                print(f"note: {key} could not be given back after losing {res}; "
+                      f"release it: agent_sync.py release {key}", file=sys.stderr)
+            return False, res_holder, res
+        if not self._guard_activity(res, [key]):
+            print(f"note: {res} is held but not bound to {key}; releasing {key} may leave "
+                  f"it held; release both", file=sys.stderr)
+        return True, None, res
+
+    def path_keyed_registers(self) -> list[dict[str, str]]:
+        """Held leases whose key is a guarded path WITHOUT that register's resource key
+        held by the same run: the shape agent-sync 1.23.10 and older left behind, which
+        a resource-key holder does not exclude (FIX-SY-04.03). Read by `status`."""
+        holdings = dict(self.all_holdings())
+        for key in self.held():
+            holdings.setdefault(key, {"run": self.rid})
+        out = []
+        for key, holding in sorted(holdings.items()):
+            rel = self.guarded_path(key)
+            if rel is None:
+                continue
+            res = self.resource_key(os.path.join(str(self.root), rel))
+            run = str(holding.get("run") or "")
+            if (holdings.get(res) or {}).get("run") == run:
+                continue
+            out.append({"key": key, "run": run, "res": res,
+                        "res_holder": str((holdings.get(res) or {}).get("run") or "")})
+        return out
+
     def guard(self, path: str) -> tuple[bool, str]:
         # realpath on BOTH sides: canonical identity is the point (SY-04) — a
         # /var vs /private/var symlink split makes one file two names, and a
@@ -5253,6 +5321,18 @@ def cmd_status(_args: argparse.Namespace) -> int:
         print(f"\n✗ {exc}")
         return 1
     print(f"  leases held    : {', '.join(held) if held else 'none'}")
+    # FIX-SY-04.03: a lease named after a guarded register, without that register's own
+    # key beside it, does not exclude a run that holds the register's key.
+    try:
+        path_keyed = s.path_keyed_registers()
+    except Fail:
+        path_keyed = []
+    for e in path_keyed:
+        other = (f"; {e['res_holder']} holds that key" if e["res_holder"] else "")
+        print(f"  ⚠ path key on a guarded register: {e['run']} holds {e['key']}, not its "
+              f"register key {e['res']}{other}; a run holding the register key can edit "
+              f"the same file.\n    Release {e['key']}; take agent_sync.py acquire <TASK-ID>, "
+              f"then agent_sync.py acquire {e['res']}")
     try:
         interval = int(s.cfg.get("scheduledIntervalSeconds") or 0)
     except (TypeError, ValueError):
@@ -5501,16 +5581,27 @@ def cmd_acquire(args: argparse.Namespace) -> int:
               "for a non-Claude caller).", file=sys.stderr)
         return 2
     s = Sync()
-    won, holder = s.acquire(args.key)
+    won, holder, res = s.acquire_register(args.key)
     if won:
         register_session_repo(s.root)
         headline, detail = lease_guarantee(s.lease_mode)
         print(f"won {args.key} (run {s.rid}, ttl {s.ttl}s)")
+        if res:
+            print(f"  and {res}, this guarded register's own key, the one the guard and "
+                  f"every other run serialize on; releasing {args.key} releases it too")
         print(f"  {headline} — {detail}")
         if not s.gated:
             print("⚠ this lease is advisory, not enforced")
         print("Remember: release it on every path, including failure.")
         return 0
+    if res:
+        print(f"lost {args.key}: {holder or 'another run'} holds {res}, this guarded "
+              f"register's own key, so {args.key} was given back.")
+        print("  Wait for that lease to be released or to expire. A register lease takes the "
+              "task id, then the register's key:")
+        print("    agent_sync.py acquire <TASK-ID>")
+        print(f"    agent_sync.py acquire {res}")
+        return 1
     print(f"lost {args.key} — held by {holder or 'another run'}")
     return 1
 

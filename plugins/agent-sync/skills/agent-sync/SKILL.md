@@ -4,7 +4,7 @@ description: "Use when several agents share a repo: claim a task, see who works 
 compatibility: "Requires the task-pipeline skill for its stages (npx sshlg-skills install). Needs python3 3.9+ (stdlib only, HTTP included - nothing to pip install) and bash for the hooks. The knowledge backend is configured per project; with none configured it degrades to git-file leases. The shipped enforcement adapter targets Claude Code; without a verified adapter, run the same checks as a self-check."
 license: MIT
 metadata:
-  version: "1.23.10"
+  version: "1.23.11"
   author: ssheleg
 ---
 
@@ -214,7 +214,9 @@ clobbered decision looks exactly like a decision.
 **Two write modes.** A task lease authorizes the TASK, never the file, so a guarded write
 also takes the FILE's **resource claim** (`res--<repo>--<canonical path>`, SY-04) — the
 **short transaction lock**: one registry serializes, independent files never do;
-cross-machine only under `leaseBackend: "git"`. Heavy overlap: **isolated worktree + merge**.
+cross-machine only under `leaseBackend: "git"`. `acquire <guarded path>` takes that
+file's resource claim too, and gives the path key back when another run holds it (SY-04.03):
+one key per register. Heavy overlap: **isolated worktree + merge**.
 What the guard does NOT promise is enforcement from a single task owner.
 
 The shipped `PreToolUse` adapter runs this in the owning repo for an Edit/Write, a

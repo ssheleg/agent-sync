@@ -1,3 +1,23 @@
+## v1.23.11 (2026-12-03): one key per guarded register, whatever the caller types
+
+Defect reported by fabric-agent-contract, relayed by the Fabric CEO (board request cc7979b0, thread
+4f9c4333), seen on 1.23.7 through 1.23.10. `agent_sync.py acquire docs/backlog.md` won a lease named
+after the file (`refs/agent-sync/leases/docs%2Fbacklog.md`), while `guard` and every other run
+serialize that register on its resource key (`res--<repo>--docs-backlog-md`). The two keys never met,
+so a path-key holder and a resource-key holder both won and could edit one register at once.
+
+- **`acquire` of a guarded path also takes the register's resource key**, bound to the typed key,
+  and says so on the win. When another run holds the resource key, the path key is given back and
+  the loss names the holder and the two commands to use instead (`acquire <TASK-ID>`, then
+  `acquire res--…`). `./docs/backlog.md` and the absolute spelling resolve to the same register.
+  Releasing the path key releases its resource key. A task id or an unguarded path still takes one
+  key, as before.
+- **`status` flags a held lease whose key is a guarded path without its resource key** (the shape
+  1.23.10 and older left on remotes), naming the holder, the register key and the commands. A path
+  key held together with its resource key is not flagged: it excludes every other run.
+- Test: `test/audit_regressions/fix-sy-04.03.py` (10 cases, two real processes per race, both the
+  local and the git lease plane); 7 of them fail on 1.23.10 (`e0a3ca7`), all pass here.
+
 ## v1.23.10 (2026-12-02): the X link opens the profile, not the follow dialog
 
 - **README's link to @sshlg93 is the profile itself.** It pointed at `x.com/intent/follow`, which
