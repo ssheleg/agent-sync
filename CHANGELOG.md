@@ -1,3 +1,14 @@
+## v1.23.12 (2026-12-04): system documentation in English (order 72185b98)
+
+- **The living system documents are English.** Order 72185b98 (owner, 2026-11-27): architecture and system
+  documentation is written in English; owner quotes stay inside «» or a `>` blockquote, and a Russian trigger
+  phrase a user types stays as quoted data. The translation landed on `main` in the English-docs PR of
+  2026-12-03; this release carries it. fabric-workspace's scan counted 13 living Russian system lines here on
+  2026-12-03; `python3 tools/lang/cyrillic_scan.py check .` now exits 0.
+- **New Russian lines fail the gate.** The scanner copy (`tools/lang/cyrillic_scan.py`, its source hash in
+  `tools/lang/SOURCE`), `.cyrillic-allow` with a reason per glob, the `.githooks/pre-commit` hook and a step in
+  the nightly `validate` workflow.
+
 ## v1.23.11 (2026-12-03): one key per guarded register, whatever the caller types
 
 Defect reported by fabric-agent-contract, relayed by the Fabric CEO (board request cc7979b0, thread

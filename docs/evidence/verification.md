@@ -8,6 +8,12 @@ A row whose method is "read the code" is a row nobody can re-run; those say so.
 (`python3 test/validate.py --self-test`).
 
 
+## v1.23.12 (2026-12-04): system documentation in English
+
+Order 72185b98, the family's English-docs row. Evidence on the candidate tree: `python3 tools/lang/cyrillic_scan.py check .`
+exits 0 (fabric-workspace counted 13 living lines on 2026-12-03); 1.23.12 in every version place
+(6 files); the repository's `validate` workflow runs on the release PR in Forgejo.
+
 ## v1.23.11 (2026-12-03): one key per guarded register, whatever the caller types
 
 Defect from fabric-agent-contract, relayed by the Fabric CEO (board request cc7979b0).
